@@ -49,6 +49,33 @@ def test_s3_storage_methods(tmp_path: Path) -> None:
 
 
 @mock_aws
+def test_s3_storage_get_size_missing_file() -> None:
+    s3 = boto3.client("s3")
+    s3.create_bucket(Bucket="bucket")
+
+    storage = PrivateS3Storage()
+
+    with pytest.raises(FileNotFoundError):
+        storage.get_size("missing.txt")
+
+
+@mock_aws
+def test_s3_storage_get_size_other_errors(monkeypatch) -> None:
+    s3 = boto3.client("s3")
+    s3.create_bucket(Bucket="bucket")
+
+    storage = PrivateS3Storage()
+
+    def head_object(**kwargs):
+        raise ClientError({"Error": {"Code": "403"}}, "HeadObject")
+
+    monkeypatch.setattr(storage._s3, "head_object", head_object)
+
+    with pytest.raises(ClientError):
+        storage.get_size("forbidden.txt")
+
+
+@mock_aws
 def test_s3_storage_querystring_auth(tmp_path: Path) -> None:
     s3 = boto3.client("s3")
     s3.create_bucket(Bucket="bucket")

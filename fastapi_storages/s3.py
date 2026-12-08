@@ -1,4 +1,6 @@
+import errno
 import mimetypes
+import os
 from pathlib import Path
 from typing import BinaryIO
 
@@ -128,9 +130,15 @@ class S3Storage(BaseStorage):
         """
 
         key = self.get_name(name)
-        return self._s3.head_object(Bucket=self.AWS_S3_BUCKET_NAME, Key=key)[
-            "ContentLength"
-        ]
+        try:
+            response = self._s3.head_object(Bucket=self.AWS_S3_BUCKET_NAME, Key=key)
+        except ClientError as e:
+            if e.response.get("Error", {}).get("Code") == "404":
+                raise FileNotFoundError(
+                    errno.ENOENT, os.strerror(errno.ENOENT), key
+                ) from e
+            raise
+        return response["ContentLength"]
 
     def write(self, file: BinaryIO, name: str) -> str:
         """
